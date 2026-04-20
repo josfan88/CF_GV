@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Patrimonio Financiero</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f0f4f8;
+    --surface: #ffffff;
+    --surface2: #f8fafc;
+    --border: #e2e8f0;
+    --accent: #2563eb;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --text-dim: #475569;
+    --shadow: 0 1px 3px rgba(15,23,42,0.08), 0 4px 12px rgba(15,23,42,0.05);
+    --radius: 16px;
+    --safe-bottom: env(safe-area-inset-bottom, 16px);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { background:var(--bg); color:var(--text); font-family:'Syne',sans-serif; min-height:100vh; -webkit-font-smoothing:antialiased; overscroll-behavior:none; }
+
+  /* HEADER */
+  .top-header { background:var(--surface); border-bottom:1px solid var(--border); padding:16px 16px 12px; position:sticky; top:0; z-index:100; box-shadow:0 1px 8px rgba(15,23,42,0.07); }
+  .top-header h1 { font-family:'DM Serif Display',serif; font-size:1.3rem; color:var(--text); line-height:1.2; }
+  .top-header p { font-family:'DM Mono',monospace; font-size:0.62rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em; margin-top:2px; }
+
+  /* QUARTER TABS */
+  .quarter-tabs { display:flex; gap:6px; padding:12px 16px; background:var(--bg); overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .quarter-tabs::-webkit-scrollbar { display:none; }
+  .q-btn { flex-shrink:0; padding:7px 14px; border-radius:20px; border:1.5px solid var(--border); background:var(--surface); color:var(--text-muted); font-family:'DM Mono',monospace; font-size:0.72rem; font-weight:500; cursor:pointer; transition:all 0.2s; }
+  .q-btn:hover { color:var(--text); background:var(--surface2); }
+  .q-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; box-shadow:0 2px 8px rgba(37,99,235,0.3); }
+
+  /* YEAR GROUP LABEL */
+  .year-group { display:flex; gap:6px; align-items:center; padding:0 16px 8px; }
+  .year-label { font-family:'DM Mono',monospace; font-size:0.6rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; flex-shrink:0; }
+  .year-divider { flex:1; height:1px; background:var(--border); }
+
+  /* CONTENT */
+  .scroll-content { padding:0 16px; display:flex; flex-direction:column; gap:12px; padding-bottom:calc(32px + var(--safe-bottom)); }
+
+  .section-label { font-family:'DM Mono',monospace; font-size:0.62rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:-4px; padding:0 2px; }
+
+  /* CARD */
+  .card { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); box-shadow:var(--shadow); overflow:hidden; }
+  .card-pad { padding:16px; }
+  .card-title { font-size:0.78rem; font-weight:600; color:var(--text-dim); padding:14px 16px 0; }
+
+  /* KPIs */
+  .kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .kpi-card { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border); padding:14px; box-shadow:var(--shadow); position:relative; overflow:hidden; }
+  .kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--accent-color,var(--accent)); }
+  .kpi-label { font-family:'DM Mono',monospace; font-size:0.58rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:5px; }
+  .kpi-value { font-family:'DM Serif Display',serif; font-size:1.3rem; color:var(--text); line-height:1.1; word-break:break-word; }
+  .kpi-sub { font-family:'DM Mono',monospace; font-size:0.58rem; color:var(--text-muted); margin-top:4px; }
+  .kpi-badge { display:inline-flex; align-items:center; font-family:'DM Mono',monospace; font-size:0.62rem; font-weight:600; padding:2px 7px; border-radius:6px; margin-top:5px; }
+  .badge-up { background:#dcfce7; color:#15803d; }
+  .badge-down { background:#fee2e2; color:#b91c1c; }
+  .badge-neu { background:#f1f5f9; color:var(--text-muted); }
+
+  /* CHART */
+  .chart-wrap { position:relative; height:200px; padding:8px 12px 12px; }
+  .donut-wrap { position:relative; height:180px; padding:0 16px 14px; }
+
+  /* TABLE */
+  .table-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  table { width:100%; min-width:480px; border-collapse:collapse; font-family:'DM Mono',monospace; font-size:0.68rem; }
+  thead th { background:var(--surface2); color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; font-size:0.56rem; padding:8px 10px; text-align:right; border-bottom:1px solid var(--border); white-space:nowrap; }
+  thead th:first-child { text-align:left; }
+  tbody tr { border-bottom:1px solid var(--border); transition:background 0.15s; }
+  tbody tr:last-child { background:#f0f6ff; font-weight:600; }
+  td { padding:8px 10px; text-align:right; color:var(--text-dim); white-space:nowrap; }
+  td:first-child { text-align:left; color:var(--text); font-weight:500; }
+  .pos { color:#15803d; } .neg { color:#b91c1c; } .neu { color:var(--text-muted); }
+
+  /* BROKER BARS */
+  .broker-row { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid var(--border); }
+  .broker-row:last-child { border-bottom:none; }
+  .broker-name { width:110px; font-family:'DM Mono',monospace; font-size:0.65rem; color:var(--text-dim); flex-shrink:0; }
+  .broker-bar-wrap { flex:1; height:7px; background:var(--border); border-radius:4px; overflow:hidden; }
+  .broker-bar { height:100%; border-radius:4px; transition:width 0.6s cubic-bezier(0.4,0,0.2,1); }
+  .broker-pct { font-family:'DM Mono',monospace; font-size:0.62rem; color:var(--text-muted); width:38px; text-align:right; flex-shrink:0; }
+
+  /* ASSET */
+  .asset-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:14px; }
+  .asset-item { background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:12px; position:relative; overflow:hidden; }
+  .asset-item::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:var(--color); }
+  .asset-label { font-family:'DM Mono',monospace; font-size:0.56rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.07em; }
+  .asset-value { font-family:'DM Serif Display',serif; font-size:1rem; color:var(--text); margin-top:3px; }
+  .asset-pct { font-family:'DM Mono',monospace; font-size:0.62rem; color:var(--text-muted); margin-top:2px; }
+
+  /* NO DATA */
+  .no-data { padding:32px 16px; text-align:center; font-family:'DM Mono',monospace; font-size:0.72rem; color:var(--text-muted); }
+
+  /* FADE */
+  .fade-section { transition:opacity 0.2s ease; }
+  .fade-section.fading { opacity:0; }
+
+  /* TABS WRAPPER */
+  .tabs-wrapper { background:var(--bg); padding-top:8px; }
+</style>
+</head>
+<body>
+
+<div class="top-header">
+  <h1>Patrimonio Financiero</h1>
+  <p>MTVH · JFGF — 2024–2026</p>
+</div>
+
+<!-- QUARTER SELECTOR -->
+<div class="tabs-wrapper">
+  <div class="year-group">
+    <div class="year-label">2024</div><div class="year-divider"></div>
+  </div>
+  <div class="quarter-tabs" style="padding-top:0">
+    <button class="q-btn" onclick="setQ('T3_2024',this)">T3 2024</button>
+    <button class="q-btn" onclick="setQ('T4_2024',this)">T4 2024</button>
+  </div>
+  <div class="year-group">
+    <div class="year-label">2025</div><div class="year-divider"></div>
+  </div>
+  <div class="quarter-tabs" style="padding-top:0">
+    <button class="q-btn" onclick="setQ('T1_2025',this)">T1 2025</button>
+    <button class="q-btn" onclick="setQ('T2_2025',this)">T2 2025</button>
+    <button class="q-btn" onclick="setQ('T3_2025',this)">T3 2025</button>
+    <button class="q-btn" onclick="setQ('T4_2025',this)">T4 2025</button>
+  </div>
+  <div class="year-group">
+    <div class="year-label">2026</div><div class="year-divider"></div>
+  </div>
+  <div class="quarter-tabs" style="padding-top:0; padding-bottom:12px">
+    <button class="q-btn active" onclick="setQ('T1_2026',this)">T1 2026</button>
+  </div>
+</div>
+
+<div class="scroll-content fade-section" id="main-content">
+
+  <div class="section-label">Métricas clave</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--accent-color:#2563eb">
+      <div class="kpi-label">Patrimonio total</div>
+      <div class="kpi-value" id="kpi-pat">—</div>
+      <div class="kpi-sub" id="kpi-per">—</div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#059669">
+      <div class="kpi-label">Rentab. acumulada</div>
+      <div class="kpi-value" id="kpi-acum">—</div>
+      <div class="kpi-sub">Desde inicio</div>
+      <div id="kpi-acum-b"></div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#d97706">
+      <div class="kpi-label">Rentab. trimestre</div>
+      <div class="kpi-value" id="kpi-qtrim">—</div>
+      <div class="kpi-sub" id="kpi-qtrim-l">—</div>
+      <div id="kpi-qtrim-b"></div>
+    </div>
+    <div class="kpi-card" style="--accent-color:#7c3aed">
+      <div class="kpi-label">Rentab. año en curso</div>
+      <div class="kpi-value" id="kpi-yr">—</div>
+      <div class="kpi-sub" id="kpi-yr-l">—</div>
+      <div id="kpi-yr-b"></div>
+    </div>
+  </div>
+
+  <div class="section-label">Evolución del patrimonio</div>
+  <div class="card">
+    <div class="card-title">Patrimonio total acumulado</div>
+    <div class="chart-wrap"><canvas id="chartEvol"></canvas></div>
+  </div>
+
+  <div class="section-label">Composición por activo</div>
+  <div class="card" id="comp-card">
+    <div class="card-title" id="donut-title">—</div>
+    <div id="donut-area">
+      <div class="donut-wrap" id="donut-wrap"><canvas id="chartDonut"></canvas></div>
+      <div class="asset-grid" id="asset-grid"></div>
+    </div>
+    <div class="no-data" id="donut-nodata" style="display:none">Datos de composición no disponibles para este trimestre</div>
+  </div>
+
+  <div class="section-label" id="broker-bar-lbl">Peso por broker</div>
+  <div class="card"><div id="broker-bars"></div></div>
+
+  <div class="section-label">Rentabilidad por broker</div>
+  <div class="card">
+    <div class="table-scroll">
+      <table><thead><tr id="thead-r"></tr></thead><tbody id="tbody-r"></tbody></table>
+    </div>
+  </div>
+
+  <div class="section-label">Evolución trimestral</div>
+  <div class="card">
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th>Broker</th><th>Inicio</th><th>T3'24</th><th>T4'24</th>
+          <th>T1'25</th><th>T2'25</th><th>T3'25</th><th>T4'25</th><th>T1'26</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>MyInvestor</td><td>162.300</td><td>354.387</td><td>362.477</td><td>358.691</td><td>360.720</td><td>366.670</td><td>371.500</td><td>412.150</td></tr>
+          <tr><td>Degiro</td><td>18.010</td><td>10.954</td><td>33.727</td><td>31.610</td><td>33.000</td><td>49.152</td><td>53.792</td><td>53.000</td></tr>
+          <tr><td>Renta4</td><td>0</td><td>195.484</td><td>199.123</td><td>196.769</td><td>198.093</td><td>202.016</td><td>215.400</td><td>255.167</td></tr>
+          <tr><td>BBVA & Sant.</td><td>141.275</td><td>194.308</td><td>186.855</td><td>227.876</td><td>242.031</td><td>257.171</td><td>296.735</td><td>307.358</td></tr>
+          <tr><td>Relai (BTC)</td><td>0</td><td>2.900</td><td>5.700</td><td>5.700</td><td>5.700</td><td>5.700</td><td>5.700</td><td>5.700</td></tr>
+          <tr><td><strong>TOTAL</strong></td><td><strong>321.586</strong></td><td><strong>758.033</strong></td><td><strong>787.882</strong></td><td><strong>820.645</strong></td><td><strong>839.452</strong></td><td><strong>880.709</strong></td><td><strong>943.127</strong></td><td><strong>1.033.375</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section-label">Rentabilidad anual por broker</div>
+  <div class="card">
+    <div class="chart-wrap" style="height:250px"><canvas id="chartBars"></canvas></div>
+  </div>
+
+</div>
+
+<script>
+// ─── FULL DATA ────────────────────────────────────────────────────────────────
+const BROKERS = ['MyInvestor','Degiro','Renta4','BBVA & Santander','Relai (BTC)'];
+const BCOLORS = { MyInvestor:'#2563eb', Degiro:'#7c3aed', Renta4:'#d97706', 'BBVA & Santander':'#059669', 'Relai (BTC)':'#ea580c' };
+
+const DATA = {
+  T3_2024: {
+    label:'T3 2024', yearLabel:'2024',
+    patrimonio:{ MyInvestor:354387, Degiro:10954, Renta4:195484, 'BBVA & Santander':194308, 'Relai (BTC)':2900 },
+    total:758033,
+    rentabQ:{ MyInvestor:6757, Degiro:4418, Renta4:484, 'BBVA & Santander':17816, 'Relai (BTC)':-300, TOTAL:29176 },
+    rentab2024:{ MyInvestor:10687, Degiro:-7057, Renta4:484, 'BBVA & Santander':54433, 'Relai (BTC)':-100, TOTAL:58447 },
+    rentab2025:null, rentab2026:null,
+    acumulada:{ MyInvestor:10687, Degiro:-7057, Renta4:484, 'BBVA & Santander':54433, 'Relai (BTC)':-100, TOTAL:58447 },
+    evol:[321586,758033], evolLabels:['Inicio','T3\'24'],
+    hasComp:false,
+    rentabAnualPct:'8,4%', rentabAnualLabel:'2024 (hasta T3)',
+    qLabel:'T3 2024', qTotal:29176
+  },
+  T4_2024: {
+    label:'T4 2024', yearLabel:'2024',
+    patrimonio:{ MyInvestor:362477, Degiro:33727, Renta4:199123, 'BBVA & Santander':186855, 'Relai (BTC)':5700 },
+    total:787882,
+    rentabQ:{ MyInvestor:8090, Degiro:12773, Renta4:3639, 'BBVA & Santander':-7453, 'Relai (BTC)':2800, TOTAL:19849 },
+    rentab2024:{ MyInvestor:18777, Degiro:5717, Renta4:4123, 'BBVA & Santander':46980, 'Relai (BTC)':2200, TOTAL:77797 },
+    rentab2025:null, rentab2026:null,
+    acumulada:{ MyInvestor:18777, Degiro:5717, Renta4:4123, 'BBVA & Santander':46980, 'Relai (BTC)':2200, TOTAL:77797 },
+    evol:[321586,758033,787882], evolLabels:['Inicio','T3\'24','T4\'24'],
+    hasComp:false,
+    rentabAnualPct:'11,0%', rentabAnualLabel:'2024 (año completo)',
+    qLabel:'T4 2024', qTotal:19849
+  },
+  T1_2025: {
+    label:'T1 2025', yearLabel:'2025',
+    patrimonio:{ MyInvestor:358691, Degiro:31610, Renta4:196769, 'BBVA & Santander':227876, 'Relai (BTC)':5700 },
+    total:820645,
+    rentabQ:{ MyInvestor:-3786, Degiro:-2117, Renta4:-2354, 'BBVA & Santander':41021, 'Relai (BTC)':0, TOTAL:32763 },
+    rentab2024:{ MyInvestor:18777, Degiro:5717, Renta4:4123, 'BBVA & Santander':46980, 'Relai (BTC)':2200, TOTAL:77797 },
+    rentab2025:{ MyInvestor:-3786, Degiro:-2117, Renta4:-2354, 'BBVA & Santander':41021, 'Relai (BTC)':0, TOTAL:32763 },
+    rentab2026:null,
+    acumulada:{ MyInvestor:14991, Degiro:3600, Renta4:1769, 'BBVA & Santander':88001, 'Relai (BTC)':2200, TOTAL:110560 },
+    evol:[321586,758033,787882,820645], evolLabels:['Inicio','T3\'24','T4\'24','T1\'25'],
+    hasComp:false,
+    rentabAnualPct:'+4,2%', rentabAnualLabel:'2025 (hasta T1)',
+    qLabel:'T1 2025', qTotal:32763
+  },
+  T2_2025: {
+    label:'T2 2025', yearLabel:'2025',
+    patrimonio:{ MyInvestor:360720, Degiro:33000, Renta4:198093, 'BBVA & Santander':242031, 'Relai (BTC)':5700 },
+    total:839452,
+    rentabQ:{ MyInvestor:2030, Degiro:1390, Renta4:1324, 'BBVA & Santander':14156, 'Relai (BTC)':0, TOTAL:18899 },
+    rentab2024:{ MyInvestor:18777, Degiro:5717, Renta4:4123, 'BBVA & Santander':46980, 'Relai (BTC)':2200, TOTAL:77797 },
+    rentab2025:{ MyInvestor:-1756, Degiro:-727, Renta4:-1030, 'BBVA & Santander':55177, 'Relai (BTC)':0, TOTAL:51662 },
+    rentab2026:null,
+    acumulada:{ MyInvestor:17021, Degiro:4990, Renta4:2739, 'BBVA & Santander':102157, 'Relai (BTC)':2200, TOTAL:129107 },
+    evol:[321586,758033,787882,820645,839452], evolLabels:['Inicio','T3\'24','T4\'24','T1\'25','T2\'25'],
+    hasComp:false,
+    rentabAnualPct:'+6,2%', rentabAnualLabel:'2025 (hasta T2)',
+    qLabel:'T2 2025', qTotal:18899
+  },
+  T3_2025: {
+    label:'T3 2025', yearLabel:'2025',
+    patrimonio:{ MyInvestor:366670, Degiro:49152, Renta4:202016, 'BBVA & Santander':257171, 'Relai (BTC)':5700 },
+    total:880709,
+    rentabQ:{ MyInvestor:5950, Degiro:16152, Renta4:3923, 'BBVA & Santander':15140, 'Relai (BTC)':0, TOTAL:41165 },
+    rentab2024:{ MyInvestor:18777, Degiro:5717, Renta4:4123, 'BBVA & Santander':46980, 'Relai (BTC)':2200, TOTAL:77797 },
+    rentab2025:{ MyInvestor:4193, Degiro:15425, Renta4:2893, 'BBVA & Santander':70316, 'Relai (BTC)':0, TOTAL:92827 },
+    rentab2026:null,
+    acumulada:{ MyInvestor:22970, Degiro:21142, Renta4:7016, 'BBVA & Santander':117296, 'Relai (BTC)':2200, TOTAL:170624 },
+    evol:[321586,758033,787882,820645,839452,880709], evolLabels:['Inicio','T3\'24','T4\'24','T1\'25','T2\'25','T3\'25'],
+    hasComp:false,
+    rentabAnualPct:'+11,8%', rentabAnualLabel:'2025 (hasta T3)',
+    qLabel:'T3 2025', qTotal:41165
+  },
+  T4_2025: {
+    label:'T4 2025', yearLabel:'2025',
+    patrimonio:{ MyInvestor:371500, Degiro:53792, Renta4:215400, 'BBVA & Santander':296735, 'Relai (BTC)':5700 },
+    total:943127,
+    rentabQ:{ MyInvestor:3530, Degiro:-5360, Renta4:3384, 'BBVA & Santander':39564, 'Relai (BTC)':0, TOTAL:41118 },
+    rentab2024:{ MyInvestor:18777, Degiro:5717, Renta4:4123, 'BBVA & Santander':46980, 'Relai (BTC)':2200, TOTAL:77797 },
+    rentab2025:{ MyInvestor:7723, Degiro:10065, Renta4:6277, 'BBVA & Santander':109880, 'Relai (BTC)':0, TOTAL:133945 },
+    rentab2026:null,
+    acumulada:{ MyInvestor:26500, Degiro:15782, Renta4:10400, 'BBVA & Santander':156860, 'Relai (BTC)':2200, TOTAL:211742 },
+    evol:[321586,758033,787882,820645,839452,880709,943127], evolLabels:['Inicio','T3\'24','T4\'24','T1\'25','T2\'25','T3\'25','T4\'25'],
+    hasComp:true,
+    composition:{ 'Renta Fija':{val:452147,pct:'47,9%',color:'#2563eb'}, 'Renta Variable':{val:467127,pct:'49,5%',color:'#059669'}, 'Oro':{val:10807,pct:'1,1%',color:'#d97706'}, 'Bitcoin':{val:13047,pct:'1,4%',color:'#ea580c'} },
+    rentabAnualPct:'+17,0%', rentabAnualLabel:'2025 (año completo)',
+    qLabel:'T4 2025', qTotal:41118
+  },
+  T1_2026: {
+    label:'T1 2026', yearLabel:'2026',
+    patrimonio:{ MyInvestor:412150, Degiro:53000, Renta4:255167, 'BBVA & Santander':307358, 'Relai (BTC)':5700 },
+    total:1033375,
+    rentabQ:{ MyInvestor:-4350, Degiro:-10792, Renta4:-493, 'BBVA & Santander':10623, 'Relai (BTC)':0, TOTAL:-5012 },
+    rentab2024:{ MyInvestor:18777, Degiro:5717, Renta4:4123, 'BBVA & Santander':46980, 'Relai (BTC)':2200, TOTAL:77797 },
+    rentab2025:{ MyInvestor:7723, Degiro:10065, Renta4:6277, 'BBVA & Santander':109880, 'Relai (BTC)':0, TOTAL:133945 },
+    rentab2026:{ MyInvestor:-4350, Degiro:-10792, Renta4:-493, 'BBVA & Santander':10623, 'Relai (BTC)':0, TOTAL:-5012 },
+    acumulada:{ MyInvestor:22150, Degiro:4990, Renta4:9907, 'BBVA & Santander':167483, 'Relai (BTC)':2200, TOTAL:206730 },
+    evol:[321586,758033,787882,820645,839452,880709,943127,1033375], evolLabels:['Inicio','T3\'24','T4\'24','T1\'25','T2\'25','T3\'25','T4\'25','T1\'26'],
+    hasComp:true,
+    composition:{ 'Renta Fija':{val:452147,pct:'47,9%',color:'#2563eb'}, 'Renta Variable':{val:467127,pct:'49,5%',color:'#059669'}, 'Oro':{val:10807,pct:'1,1%',color:'#d97706'}, 'Bitcoin':{val:13047,pct:'1,4%',color:'#ea580c'} },
+    rentabAnualPct:'-0,5%', rentabAnualLabel:'2026 YTD',
+    qLabel:'T1 2026', qTotal:-5012
+  }
+};
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+const fmt  = n => Math.abs(n).toLocaleString('es-ES');
+const fmtS = n => (n>=0?'+':'-')+fmt(n);
+const fmtP = (v,t) => ((v/t)*100).toFixed(1)+'%';
+function badge(val,label){ const c=val>0?'badge-up':val<0?'badge-down':'badge-neu'; const a=val>0?'↑':val<0?'↓':'—'; return `<span class="kpi-badge ${c}">${a} ${label}</span>`; }
+
+// ─── CHARTS ──────────────────────────────────────────────────────────────────
+const gridC='rgba(203,213,225,0.5)';
+const ticks={ color:'#94a3b8', font:{family:'DM Mono',size:9} };
+const tip={ backgroundColor:'#fff', borderColor:'#e2e8f0', borderWidth:1, titleColor:'#0f172a', bodyColor:'#64748b', titleFont:{family:'Syne',size:11}, bodyFont:{family:'DM Mono',size:10} };
+const leg={ labels:{ color:'#475569', font:{family:'DM Mono',size:10}, boxWidth:9, padding:10 } };
+
+let cEvol, cDonut, cBars;
+
+function initCharts(){
+  cEvol=new Chart(document.getElementById('chartEvol'),{
+    type:'line', data:{labels:[],datasets:[]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{...tip, callbacks:{label:ctx=>` ${ctx.raw.toLocaleString('es-ES')} €`}} },
+      scales:{ x:{grid:{color:gridC},ticks}, y:{grid:{color:gridC},ticks:{...ticks,callback:v=>(v/1000).toFixed(0)+'k'}} }
+    }
+  });
+  cDonut=new Chart(document.getElementById('chartDonut'),{
+    type:'doughnut', data:{labels:[],datasets:[{data:[],backgroundColor:[],borderColor:'#fff',borderWidth:2,hoverOffset:4}]},
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'65%',
+      plugins:{ legend:{position:'right',labels:{color:'#475569',font:{family:'DM Mono',size:9},boxWidth:9,padding:8}}, tooltip:{...tip,callbacks:{label:ctx=>` ${ctx.raw.toLocaleString('es-ES')} €`}} }
+    }
+  });
+  cBars=new Chart(document.getElementById('chartBars'),{
+    type:'bar', data:{labels:BROKERS.map(b=>b==='BBVA & Santander'?'BBVA':b==='Relai (BTC)'?'BTC':b),datasets:[]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:leg, tooltip:{...tip,callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.raw>=0?'+':''}${ctx.raw.toLocaleString('es-ES')} €`}} },
+      scales:{ x:{grid:{color:gridC},ticks:{...ticks,maxRotation:0}}, y:{grid:{color:gridC},ticks:{...ticks,callback:v=>(v/1000).toFixed(0)+'k'}} }
+    }
+  });
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+let currentQ='T1_2026';
+
+function setQ(q,btn){
+  currentQ=q;
+  document.querySelectorAll('.q-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const el=document.getElementById('main-content');
+  el.classList.add('fading');
+  setTimeout(()=>{ renderAll(); el.classList.remove('fading'); },200);
+}
+
+function renderAll(){
+  const d=DATA[currentQ];
+
+  // KPIs
+  document.getElementById('kpi-pat').textContent=d.total.toLocaleString('es-ES')+' €';
+  document.getElementById('kpi-per').textContent=d.label;
+
+  const acum=d.acumulada.TOTAL;
+  document.getElementById('kpi-acum').textContent=fmtS(acum)+' €';
+  document.getElementById('kpi-acum-b').innerHTML=badge(acum,'+'+fmtP(acum,321586));
+
+  const qt=d.qTotal;
+  document.getElementById('kpi-qtrim').textContent=fmtS(qt)+' €';
+  document.getElementById('kpi-qtrim-l').textContent=d.qLabel;
+  document.getElementById('kpi-qtrim-b').innerHTML=badge(qt,fmtS(qt)+' €');
+
+  const yr=d.rentab2026?d.rentab2026.TOTAL:d.rentab2025?d.rentab2025.TOTAL:d.rentab2024.TOTAL;
+  document.getElementById('kpi-yr').textContent=fmtS(yr)+' €';
+  document.getElementById('kpi-yr-l').textContent=d.rentabAnualLabel;
+  document.getElementById('kpi-yr-b').innerHTML=badge(yr,d.rentabAnualPct);
+
+  // Evolution
+  cEvol.data.labels=d.evolLabels;
+  cEvol.data.datasets=[{ label:'Total', data:d.evol, borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,0.07)', fill:true, tension:0.4, pointRadius:4, pointBackgroundColor:'#2563eb', borderWidth:2 }];
+  cEvol.update('active');
+
+  // Donut
+  if(d.hasComp){
+    const co=d.composition;
+    cDonut.data.labels=Object.keys(co);
+    cDonut.data.datasets[0].data=Object.values(co).map(v=>v.val);
+    cDonut.data.datasets[0].backgroundColor=Object.values(co).map(v=>v.color);
+    document.getElementById('donut-title').textContent='Composición ('+d.label+')';
+    document.getElementById('donut-wrap').style.display='block';
+    document.getElementById('asset-grid').style.display='grid';
+    document.getElementById('donut-nodata').style.display='none';
+    document.getElementById('asset-grid').innerHTML=Object.entries(co).map(([k,v])=>
+      `<div class="asset-item" style="--color:${v.color}"><div class="asset-label">${k}</div><div class="asset-value">${v.val.toLocaleString('es-ES')} €</div><div class="asset-pct">${v.pct}</div></div>`
+    ).join('');
+    cDonut.update('active');
+  } else {
+    document.getElementById('donut-title').textContent='Sin datos de composición';
+    document.getElementById('donut-wrap').style.display='none';
+    document.getElementById('asset-grid').style.display='none';
+    document.getElementById('donut-nodata').style.display='block';
+  }
+
+  // Broker bars
+  document.getElementById('broker-bar-lbl').textContent=`Peso por broker (${d.label})`;
+  document.getElementById('broker-bars').innerHTML=BROKERS.map(b=>{
+    const v=d.patrimonio[b]??0, p=((v/d.total)*100).toFixed(1);
+    const bn=b==='BBVA & Santander'?'BBVA & Sant.':b;
+    return `<div class="broker-row"><div class="broker-name">${bn}</div><div class="broker-bar-wrap"><div class="broker-bar" style="width:${p}%;background:${BCOLORS[b]}"></div></div><div class="broker-pct">${p}%</div></div>`;
+  }).join('');
+
+  // Rentab table
+  const has25=!!d.rentab2025, has26=!!d.rentab2026;
+  document.getElementById('thead-r').innerHTML=
+    `<th>Broker</th><th>2024</th>${has25?'<th>2025</th>':''}${has26?'<th>2026</th>':''}<th>Acum.</th><th>Patrimonio</th>`;
+  document.getElementById('tbody-r').innerHTML=BROKERS.map(b=>{
+    const bn=b==='BBVA & Santander'?'BBVA & Sant.':b;
+    const r24=d.rentab2024[b]??0, r25=has25?d.rentab2025[b]??0:null, r26=has26?d.rentab2026[b]??0:null, acm=d.acumulada[b]??0, pat=d.patrimonio[b]??0;
+    return `<tr><td>${bn}</td>
+      <td class="${r24>0?'pos':r24<0?'neg':'neu'}">${fmtS(r24)}</td>
+      ${has25?`<td class="${r25>0?'pos':r25<0?'neg':'neu'}">${r25===0?'0':fmtS(r25)}</td>`:''}
+      ${has26?`<td class="${r26>0?'pos':r26<0?'neg':'neu'}">${r26===0?'0':fmtS(r26)}</td>`:''}
+      <td class="${acm>0?'pos':acm<0?'neg':'neu'}">${fmtS(acm)}</td>
+      <td>${pat.toLocaleString('es-ES')}</td></tr>`;
+  }).join('')+`<tr>
+    <td><strong>TOTAL</strong></td>
+    <td class="pos"><strong>${fmtS(d.rentab2024.TOTAL)}</strong></td>
+    ${has25?`<td class="${d.rentab2025.TOTAL>=0?'pos':'neg'}"><strong>${fmtS(d.rentab2025.TOTAL)}</strong></td>`:''}
+    ${has26?`<td class="${d.rentab2026.TOTAL>=0?'pos':'neg'}"><strong>${fmtS(d.rentab2026.TOTAL)}</strong></td>`:''}
+    <td class="pos"><strong>${fmtS(d.acumulada.TOTAL)}</strong></td>
+    <td><strong>${d.total.toLocaleString('es-ES')}</strong></td></tr>`;
+
+  // Bar chart
+  const ds=[{ label:'2024', data:BROKERS.map(b=>d.rentab2024[b]??0), backgroundColor:'rgba(37,99,235,0.65)', borderRadius:3 }];
+  if(has25) ds.push({ label:'2025', data:BROKERS.map(b=>d.rentab2025[b]??0), backgroundColor:'rgba(5,150,105,0.65)', borderRadius:3 });
+  if(has26) ds.push({ label:'2026 YTD', data:BROKERS.map(b=>d.rentab2026[b]??0), backgroundColor:'rgba(220,38,38,0.55)', borderRadius:3 });
+  cBars.data.datasets=ds;
+  cBars.update('active');
+}
+
+initCharts();
+renderAll();
+</script>
+</body>
+</html>
